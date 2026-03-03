@@ -1,0 +1,420 @@
+SETS
+
+k Temperature intervals / TI1*TI9 /
+
+i Hot process streams / H1, H2, H3, H4/
+
+HU Hot utility streams / Fuel, HPSteam, LPSteam /
+
+j Cold process streams / C1, C2, C3 /
+
+CU Cold utility streams / Water /
+
+;
+
+Parameters
+
+FCPH(i) F*Cp for hot process streams /
+H1 50
+H2 40
+H3 70
+H4 100
+/
+
+FCPC(j) F*Cp for cold process streams /
+C1 50
+C2 50
+C3 150
+/
+
+CHU(HU) Cost of hot utilities HU (euro per kJ) /
+Fuel 5e-6
+HPSteam 3e-6
+LPSteam 1.8e-6
+/
+CCU(CU) Cost of cold utilities CU (euro per kJ) /
+Water  7e-7
+/
+;
+
+Scalar
+Time Operational seconds per year /28800000/
+
+HPSteamMAX Limit for HPSteam stream (kW units) / 1200 / 
+
+LPSteamMAX Limit for LPSteam stream (kW units) / 750 /
+;
+
+Table DTH(i,k) Temperature change of hot process stream i in interval k
+    TI1  TI2  TI3  TI4  TI5  TI6  TI7  TI8  TI9 
+H1  80   50   140  10   0    0    0    0    0   
+H2  0    50   140  20   40   10   10   30   0   
+H3  0    0    0    20   40   10   10   30   10  
+H4  0    0    0    0    0    0    10   30   10  
+;
+
+Table DTC(j,k) Absolute temperature change of cold process stream j in interval k
+    TI1  TI2  TI3  TI4  TI5  TI6  TI7  TI8  TI9 
+C1  50   50   140  20   40   0    0    0    0   
+C2  0    0    90   20   40   10   10   0    0    
+C3  0    0    0    10   40   10   10   30   0   
+
+;
+
+Parameter QH(i,k) Heat of hot process i entering interval k;
+QH(i,k) = FCPH(i) * DTH(i,k) ;
+
+Parameter QC(j,k) Heat of cold process j leaving interval k;
+QC(j,k) = FCPC(j) * DTC(j,k) ;
+
+Variables QS(HU), QW(CU), R(k), Z;
+
+Positive Variables
+QS(HU) Heat of hot utility HU entering known interval
+QW(CU) Heat of cold utility CU leaving known interval
+R(k) Heat residual load out of interval k
+;
+
+Equations
+Eq3
+Eq4
+Eq5
+Eq6
+Eq7
+Eq8
+Eq9
+Eq10
+Eq11
+Eq12
+Eq14
+Eq15
+Obj
+
+;
+
+*No residual heat exiting from last interval
+Eq3.. R("TI9") =e= 0 ;
+
+*Energy Balance around intervals
+
+*TI1
+Eq4.. sum(i,QH(i,'TI1')) + QS('Fuel') - R('TI1') - sum(j,QC(j,'TI1')) =e= 0 ;
+
+*TI2
+Eq5.. sum(i,QH(i,'TI2')) - sum(j,QC(j,'TI2')) - R('TI2') + R('TI1') =e= 0 ;
+
+*TI3
+Eq6.. sum(i,QH(i,'TI3')) +QS('HPSteam') - sum(j,QC(j,'TI3')) - R('TI3') + R('TI2') =e= 0 ;
+
+*TI4
+Eq7.. sum(i,QH(i,'TI4')) - sum(j,QC(j,'TI4')) - R('TI4') + R('TI3') =e= 0 ;
+
+*TI5
+Eq8.. sum(i,QH(i,'TI5')) +QS("LPSteam") - sum(j,QC(j,'TI5')) - R('TI5') + R('TI4') =e= 0 ;
+
+*TI6
+Eq9.. sum(i,QH(i,'TI6')) - sum(j,QC(j,'TI6')) - R('TI6') +  R('TI5') =e= 0 ;
+
+*TI7
+Eq10.. sum(i,QH(i,'TI7')) - sum(j,QC(j,'TI7')) - R('TI7') + R('TI6') =e= 0 ;
+
+*TI8
+Eq11.. sum(i,QH(i,'TI8')) - sum(j,QC(j,'TI8')) - R('TI8')  + R('TI7') =e= 0 ;
+
+*TI9
+Eq12.. sum(i,QH(i,'TI9')) - sum(j,QC(j,'TI9'))  + R('TI8') -QW('Water') =e= 0 ;
+
+*Limit for hot utility streams
+Eq14.. QS('HPSteam') =l= HPSteamMAX ;
+
+Eq15.. QS('LPSteam') =l= LPSteamMAX ;
+
+*Calculate cost of utilities
+Obj.. Z =e= ( sum(HU, CHU(HU) * QS(HU)) + sum(CU, CCU(CU) * QW(CU)) ) * Time ;
+
+
+Model HEN /All/ ;
+
+Solve HEN using LP minimizing Z;
+-----------------------------------------------------------------------------------------------------------------------
+SETS
+
+k Temperature intervals / TI1*TI6 /
+
+i Hot process and utility streams / H1, H2, H3, Fuel, HPSteam, LPSteam /
+
+HP(i) Hot process streams as subset of i / H1, H2, H3 /
+
+HU(i) Hot utility streams as subset of i / Fuel, HPSteam, LPSteam /
+
+j Cold process and utility streams / C1, C2, C3 /
+
+CP(j) Cold process streams as subset of j / C1, C2, C3 /
+
+CU(j) Cold utility streams as subset of j /  /
+
+;
+
+Parameters
+
+FCPH(HP) F*Cp for hot process streams /
+H1 50
+H2 40
+H3 70
+/
+
+FCPC(CP) F*Cp for cold process streams /
+C1 50
+C2 50
+C3 150
+/
+;
+Table DTH(HP,k) Temperature change of hot process stream HP in interval k
+    TI1  TI2  TI3  TI4  TI5  TI6  
+H1  80   50   140  10   0    0   
+H2  0    50   140  20   40   10  
+H3  0    0    0    20   40   10   
+;
+
+Table DTC(CP,k) Absolute temperature change of cold process stream CP in interval k
+    TI1  TI2  TI3  TI4  TI5  TI6  
+C1  50   50   140  20   40   0    
+C2  0    0    90   20   40   10   
+C3  0    0    0    10   40   10 
+;
+
+Table QW(CU,k) heat of cold utility CU exiting interval k
+;
+
+Parameter QH(HP,k) Heat of hot process HP entering interval k;
+QH(HP,k) = FCPH(HP) * DTH(HP,k) ;
+
+Parameter QC(CP,k) Heat of cold process CP exiting interval k;
+QC(CP,k) = FCPC(CP) * DTC(CP,k) ;
+;
+
+Table QS(HU,k) heat of hot utility i entering interval k
+          TI1  TI2  TI3  TI4  TI5  TI6  
+Fuel      750  0    0    0    0    0   
+HPSteam   0    0    1200 0    0    0    
+LPSteam   0    0    0    0    750  0   
+;
+
+Parameter U(i,j) Upper limit of heat transfer ;
+
+U(HP,CP) = min(sum(k, QH(HP,k)),sum(k, QC(CP,k))) ;
+
+U(HP,CU) = min(sum(k, QH(HP,k)),sum(k, QW(CU,k))) ;
+
+U(HU,CP) = min(sum(k, QS(HU,k)),sum(k, QC(CP,k))) ;
+
+U(HU,CU) = 0 ;
+;
+
+Variables  Y(i,j), R(i,k), RT(k), Q(i,j,k), Z, QTOT(i,j) ;
+
+Binary Variables
+Y(i,j) 1 if heat is exchanged between hot stream i and cold stream j in any interval k
+;
+
+Positive Variables
+
+R(i,k) Heat residual load of hot stream i out of interval k
+RT(k) Heat residual load of all hot strreams out of interval k
+Q(i,j,k) Heat which is exchanged between hot stream i and cold stream j in interval k
+QTOT(i,j) Heat which is exchanged between hot stream i and cold stream j
+;
+
+Equations
+Eq0(i,j)
+Eq2(k)
+Eq3
+Eq7(i,j)
+Eq9(HP)
+Eq9B(HP,k)
+Eq10(HU)
+Eq10B(HU,k)
+Eq11(CP,k)
+Eq12(CU,k)
+Obj
+
+;
+
+*QTOT Expression
+Eq0(i,j).. QTOT(i,j) =e= sum(k,Q(i,j,k)) ;
+
+*RT Expression
+Eq2(k).. RT(k) =e= sum(i,R(i,k)) ;
+
+*No residual heat exiting from last interval
+Eq3.. RT('TI6') =e= 0 ;
+
+*Introducing upper limits on heat transfer and association with binary variables
+Eq7(i,j).. QTOT(i,j) =l= U(i,j) * Y(i,j)  ;
+
+*Energy Balance around interval TI1 for hot process streams HP
+Eq9(HP)..   R(HP,'TI1') + sum(j, Q(HP,j,'TI1')) =e=  QH(HP,'TI1') ;
+
+*Energy balance around intervals TI1 for hot utility streams HU
+Eq10(HU)..  R(HU,'TI1') + sum(CP, Q(HU,CP,'TI1')) =e= QS(HU,'TI1') ;
+
+*Energy balance around intervals TI2-TI6 for hot process streams HP
+Eq9B(HP,k)$(ord(k) > 1).. R(HP,k) + sum(j, Q(HP,j,k)) =e= R(HP,k-1) + QH(HP,k) ;
+
+*Energy balance around intervals TI2-TI6 for hot utility streams HU
+Eq10B(HU,k)$(ord(k) > 1).. R(HU,k) + sum(CP, Q(HU,CP,k)) =e= R(HU,k-1) + QS(HU,k) ;
+
+*Energy balance around intervals k for cold process streams CP
+Eq11(CP,k).. sum(i, Q(i,CP,k)) =e= QC(CP,k) ;
+
+*Energy balance around intervals k for cold utility streams CU
+Eq12(CU,k).. sum(HP, Q(HP,CU,k)) =e= QW(CU,k) ;
+
+*Objective function
+Obj.. Z =e= sum((i,j), Y(i,j)) ;
+
+
+
+
+Model HEN /All/ ;
+
+
+Solve HEN using mip minimizing Z ;
+
+-----------------------------------------------------------------------------------------------------------
+
+k Temperature intervals / TI7*TI9 /
+
+i Hot process and utility streams /H2, H3, H4, Fuel, HPSteam, LPSteam /
+
+HP(i) Hot process streams as subset of i / H2, H3, H4 /
+
+HU(i) Hot utility streams as subset of i /  /
+
+j Cold process and utility streams /C2, C3, Water /
+
+CP(j) Cold process streams as subset of j /C2, C3 /
+
+CU(j) Cold utility streams as subset of j / Water /
+
+;
+
+Parameters
+
+FCPH(HP) F*Cp for hot process streams /
+H2 40
+H3 70
+H4 100
+/
+
+FCPC(CP) F*Cp for cold process streams /
+C2 50
+C3 150
+/
+;
+
+Table DTH(HP,k) Temperature change of hot process stream HP in interval k
+    TI7  TI8  TI9 
+H2  10   30    0
+H3  10   30    10
+H4  10   30    10
+;
+
+Table DTC(CP,k) Absolute temperature change of cold process stream CP in interval k
+    TI7  TI8  TI9 
+C2  10   0    0    
+C3  10   30   0   
+
+;
+
+
+*No hot utilities in subnetwork
+Table QS(HU,k)  heat of hot utility i entering interval k
+;
+
+Parameter QH(HP,k) Heat of hot process HP entering interval k;
+QH(HP,k) = FCPH(HP) * DTH(HP,k) ;
+
+Parameter QC(CP,k) Heat of cold process CP exiting interval k;
+QC(CP,k) = FCPC(CP) * DTC(CP,k) ;
+
+Table QW(CU,k) heat of cold utility CU exiting interval k
+       TI7  TI8  TI9  
+Water  0    0    3600
+;
+
+Parameter U(i,j) Upper limit of heat transfer ;
+
+U(HP,CP) = min(sum(k, QH(HP,k)),sum(k, QC(CP,k))) ;
+
+U(HP,CU) = min(sum(k, QH(HP,k)),sum(k, QW(CU,k))) ;
+
+U(HU,CP) = min(sum(k, QS(HU,k)),sum(k, QC(CP,k))) ;
+
+U(HU,CU) = 0 ;
+
+Variables  Y(i,j), R(i,k), RT(k), Q(i,j,k), QTOT(i,j), Z ;
+
+Binary Variables
+Y(i,j) 1 if heat is exchanged between hot stream i and cold stream j in any interval k
+;
+
+Positive Variables
+R(i,k) Heat residual load of hot stream i out of interval k
+RT(k) Heat residual load of all hot streams out of interval k
+Q(i,j,k) Heat which is exchanged between hot stream i and cold stream j in interval k
+QTOT(i,j) Heat which is exchanged between hot stream i and cold stream j
+;
+
+Equations
+Eq0(i,j)
+Eq2(k)
+Eq3
+Eq7(i,j)
+Eq9(HP)
+Eq9B(HP,k)
+Eq10(HU)
+Eq10B(HU,k)
+Eq11(CP,k)
+Eq12(CU,k)
+Obj
+;
+
+*QTOT Expression
+Eq0(i,j).. QTOT(i,j) =e= sum(k, Q(i,j,k)) ;
+
+*RT Expression
+Eq2(k).. RT(k) =e= sum(i, R(i,k)) ;
+
+*No residual heat exiting from last interval
+Eq3.. sum(i, R(i,'TI9')) =e= 0 ;
+
+*Introducing upper limits on heat transfer and association with binary variables
+Eq7(i,j).. QTOT(i,j) =l= U(i,j) * Y(i,j)  ;
+
+*Energy Balance around interval TI7 for hot process streams HP
+Eq9(HP)..   R(HP,'TI7') + sum(j, Q(HP,j,'TI7')) =e=  QH(HP,'TI7') ;
+
+*Energy balance around intervals TI1 for hot utility streams HU
+Eq10(HU)..  R(HU,'TI7') + sum(CP, Q(HU,CP,'TI7')) =e= QS(HU,'TI7') ;
+
+*Energy balance around intervals TI8-TI9 for hot process streams HP
+Eq9B(HP,k)$(ord(k) > 1).. R(HP,k) + sum(j, Q(HP,j,k)) =e= R(HP,k-1) + QH(HP,k) ;
+
+*Energy balance around intervals TI8-TI9 for hot utility streams HU
+Eq10B(HU,k)$(ord(k) > 1).. R(HU,k) + sum(CP, Q(HU,CP,k)) =e= R(HU,k-1) + QS(HU,k) ;
+
+*Energy balance around intervals k for cold process streams CP
+Eq11(CP,k).. sum(i, Q(i,CP,k)) =e= QC(CP,k) ;
+
+*Energy balance around intervals k for cold utility streams CU
+Eq12(CU,k).. sum(HP, Q(HP,CU,k)) =e= QW(CU,k) ;
+
+*Objective function
+Obj.. Z =e= sum((i,j), Y(i,j)) ;
+
+Model HEN /All/ ;
+
+Solve HEN using MIP minimizing Z ;
+
+
